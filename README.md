@@ -1,4 +1,7 @@
-﻿# Zone-Wise Survey Weighting Automation (Flask)
+**Deployment Link : https://weighing-automation.onrender.com**
+ 
+ 
+ # Zone-Wise Survey Weighting Automation (Flask)
 
 A Flask web application for RIM (Random Iterative Method) survey weighting with:
 
