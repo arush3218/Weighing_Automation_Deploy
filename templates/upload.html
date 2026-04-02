@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="card shell-card mb-4">
+  <div class="card-body">
+    <h2 class="section-title">Step 1 · Upload Data</h2>
+    <form action="{{ url_for('upload_data') }}" method="post" enctype="multipart/form-data" class="row g-3 align-items-end">
+      <input type="hidden" name="next_endpoint" value="upload_page">
+      <div class="col-lg-8">
+        <label for="data_file" class="form-label">CSV or Excel file</label>
+        <input id="data_file" name="data_file" type="file" class="form-control" accept=".csv,.xlsx,.xls" required>
+      </div>
+      <div class="col-lg-4 d-grid">
+        <button type="submit" class="btn btn-primary">Upload</button>
+      </div>
+    </form>
+  </div>
+</section>
+
+{% if has_data %}
+<section class="card shell-card mb-4">
+  <div class="card-body">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+      <h2 class="section-title mb-0">Dataset Preview</h2>
+      <span class="pill">Rows: {{ data_rows }}</span>
+    </div>
+    <div class="table-scroll mb-4">{{ raw_preview_html|safe }}</div>
+
+    <h3 class="section-subtitle">Column Information</h3>
+    <div class="table-scroll">{{ col_info_html|safe }}</div>
+  </div>
+</section>
+
+<div class="d-flex justify-content-end">
+  <a href="{{ url_for('zones_page') }}" class="btn btn-primary">Next: Configure Zones</a>
+</div>
+{% else %}
+<section class="card shell-card">
+  <div class="card-body">
+    <p class="text-muted mb-0">Upload data to unlock the rest of the workflow pages.</p>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

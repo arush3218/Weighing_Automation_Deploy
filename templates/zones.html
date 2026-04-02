@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% if not has_data %}
+<section class="card shell-card">
+  <div class="card-body">
+    <h2 class="section-title">Step 2 · Configure Zones</h2>
+    <p class="text-muted">Upload data first to configure zone-wise weighting.</p>
+    <a href="{{ url_for('upload_page') }}" class="btn btn-primary">Go to Upload</a>
+  </div>
+</section>
+{% else %}
+<section class="card shell-card mb-4">
+  <div class="card-body">
+    <h2 class="section-title">Step 2 · Configure Zones</h2>
+
+    <form action="{{ url_for('set_zone_config') }}" method="post" class="row g-3 align-items-end">
+      <input type="hidden" name="next_endpoint" value="zones_page">
+
+      <div class="col-lg-6">
+        <label class="form-label d-block">Weighting Strategy</label>
+        <div class="form-check form-check-inline">
+          <input class="form-check-input" type="radio" name="weighting_strategy" id="strategy_single" value="single" {% if state.weighting_strategy != 'zone' %}checked{% endif %}>
+          <label class="form-check-label" for="strategy_single">Single Weight for All Data</label>
+        </div>
+        <div class="form-check form-check-inline">
+          <input class="form-check-input" type="radio" name="weighting_strategy" id="strategy_zone" value="zone" {% if state.weighting_strategy == 'zone' %}checked{% endif %}>
+          <label class="form-check-label" for="strategy_zone">Zone-Wise Weighting</label>
+        </div>
+      </div>
+
+      <div class="col-lg-4" id="zone-column-wrap">
+        <label for="zone_column" class="form-label">Zone Column</label>
+        <select id="zone_column" name="zone_column" class="form-select">
+          {% for col in columns %}
+            <option value="{{ col }}" {% if state.zone_column == col %}selected{% endif %}>{{ col }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-lg-2 d-grid">
+        <button type="submit" class="btn btn-primary">Apply</button>
+      </div>
+    </form>
+
+    {% if zones %}
+      <div class="mt-3">
+        <span class="fw-semibold">Zones found:</span>
+        <span class="mono">{{ zones|join(', ') }}</span>
+      </div>
+    {% endif %}
+  </div>
+</section>
+
+<div class="d-flex justify-content-between">
+  <a href="{{ url_for('upload_page') }}" class="btn btn-outline-secondary">Back: Upload</a>
+  <a href="{{ url_for('configure_page') }}" class="btn btn-primary">Next: Configure Weighting</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function toggleZoneColumn() {
+    const checked = document.querySelector('input[name="weighting_strategy"]:checked');
+    const wrap = document.getElementById('zone-column-wrap');
+    if (!checked || !wrap) return;
+    wrap.style.display = checked.value === 'zone' ? 'block' : 'none';
+  }
+
+  document.querySelectorAll('input[name="weighting_strategy"]').forEach((radio) => {
+    radio.addEventListener('change', toggleZoneColumn);
+  });
+  toggleZoneColumn();
+</script>
+{% endblock %}

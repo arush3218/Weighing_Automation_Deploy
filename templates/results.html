@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% if not weighted_exists %}
+<section class="card shell-card">
+  <div class="card-body">
+    <h2 class="section-title">Step 5 · Results & Export</h2>
+    <p class="text-muted">No weighted output yet. Generate weights from the Apply page first.</p>
+    <a href="{{ url_for('apply_page') }}" class="btn btn-primary">Go to Apply</a>
+  </div>
+</section>
+{% else %}
+<section class="card shell-card mb-4">
+  <div class="card-body">
+    <h2 class="section-title">Step 5 · Results & Export</h2>
+    <div class="row g-3 mb-3">
+      <div class="col-md-6 d-grid"><a href="{{ url_for('download_csv') }}" class="btn btn-outline-primary">Download CSV</a></div>
+      <div class="col-md-6 d-grid"><a href="{{ url_for('download_xlsx') }}" class="btn btn-outline-primary">Download Excel</a></div>
+    </div>
+
+    <p class="text-muted">Total rows: {{ weighted_rows }} · Total columns: {{ weighted_cols }}</p>
+
+    {% if weight_columns_created %}
+      <p><strong>Weight columns created:</strong> <span class="mono">{{ weight_columns_created|join(', ') }}</span></p>
+    {% endif %}
+
+    <div class="table-scroll">{{ weighted_preview_html|safe }}</div>
+  </div>
+</section>
+
+<section class="card shell-card mb-4">
+  <div class="card-body">
+    <h2 class="section-title">Weight Column Statistics</h2>
+    <div class="row g-3">
+      {% for stats in weight_stats %}
+        <div class="col-lg-6">
+          <div class="stats-card">
+            <h3 class="section-subtitle">{{ stats.name }}</h3>
+            <div class="row g-2">
+              <div class="col-4"><div class="mini-metric"><span>Mean</span><strong>{{ stats.mean }}</strong></div></div>
+              <div class="col-4"><div class="mini-metric"><span>Median</span><strong>{{ stats.median }}</strong></div></div>
+              <div class="col-4"><div class="mini-metric"><span>Std Dev</span><strong>{{ stats.std }}</strong></div></div>
+              <div class="col-6"><div class="mini-metric"><span>Min</span><strong>{{ stats.min }}</strong></div></div>
+              <div class="col-6"><div class="mini-metric"><span>Max</span><strong>{{ stats.max }}</strong></div></div>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{% if validation %}
+<section class="card shell-card mb-4">
+  <div class="card-body">
+    <h2 class="section-title">Validation: Weighted vs Target</h2>
+
+    <form method="get" action="{{ url_for('results_page') }}" class="row g-3 align-items-end mb-3">
+      <div class="col-md-6">
+        <label for="selected_weight" class="form-label">Weight Column</label>
+        <select id="selected_weight" name="selected_weight" class="form-select">
+          {% for weight_name in validation.available_weights %}
+            <option value="{{ weight_name }}" {% if validation.selected_weight == weight_name %}selected{% endif %}>{{ weight_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      {% if validation.zone_options %}
+        <div class="col-md-4">
+          <label for="selected_zone" class="form-label">Zone</label>
+          <select id="selected_zone" name="selected_zone" class="form-select">
+            {% for zone in validation.zone_options %}
+              <option value="{{ zone }}" {% if validation.selected_zone == zone %}selected{% endif %}>{{ zone }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      {% endif %}
+
+      <div class="col-md-2 d-grid">
+        <button type="submit" class="btn btn-outline-primary">Refresh</button>
+      </div>
+    </form>
+
+    {% for block in validation.blocks %}
+      <div class="validation-block">
+        <h3 class="section-subtitle">{{ block.variable }}</h3>
+
+        {% if block.warning %}
+          <div class="alert alert-warning mb-2">{{ block.warning }}</div>
+        {% else %}
+          <div class="validation-legend mb-2">
+            <span class="legend-chip legend-zero">0.00% (Exact)</span>
+            <span class="legend-chip legend-offset">Non-zero offset</span>
+            <span class="legend-chip legend-critical">Above 2% tolerance</span>
+          </div>
+          <div class="table-scroll mb-2">
+            <table class="table table-sm table-striped align-middle">
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Target %</th>
+                  <th>Weighted %</th>
+                  <th>Difference %</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in block.rows %}
+                  {% set diff_value = row.difference|float %}
+                  {% set is_nonzero = diff_value > 0 %}
+                  {% set is_critical = row.status == 'Check' %}
+                  <tr class="{% if is_critical %}diff-row-critical{% elif is_nonzero %}diff-row-offset{% else %}diff-row-zero{% endif %}">
+                    <td>{{ row.category }}</td>
+                    <td>{{ '%.2f'|format(row.target_percent|float) }}%</td>
+                    <td>{{ '%.2f'|format(row.weighted_percent|float) }}%</td>
+                    <td class="diff-cell {% if is_critical %}diff-cell-critical{% elif is_nonzero %}diff-cell-offset{% else %}diff-cell-zero{% endif %}">{{ '%.2f'|format(diff_value) }}%</td>
+                    <td>
+                      <span class="status-pill {% if is_critical %}status-pill-critical{% elif is_nonzero %}status-pill-offset{% else %}status-pill-zero{% endif %}">
+                        {% if is_critical %}Check{% elif is_nonzero %}Offset{% else %}Exact{% endif %}
+                      </span>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% if block.within_tolerance %}
+            <div class="alert alert-success py-2">All categories are within 2% tolerance (max diff: {{ block.max_diff }}%).</div>
+          {% else %}
+            <div class="alert alert-warning py-2">Some categories exceed 2% tolerance (max diff: {{ block.max_diff }}%).</div>
+          {% endif %}
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<div class="d-flex justify-content-start">
+  <a href="{{ url_for('apply_page') }}" class="btn btn-outline-secondary">Back: Apply</a>
+</div>
+{% endif %}
+{% endblock %}

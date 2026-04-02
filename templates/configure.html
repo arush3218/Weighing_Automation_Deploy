@@ -1,0 +1,771 @@
+﻿{% extends "base.html" %}
+
+{% block content %}
+{% if not has_data %}
+<section class="card shell-card">
+  <div class="card-body">
+    <h2 class="section-title">Step 3 · Configure Weighting Steps</h2>
+    <p class="text-muted">Upload data first to configure weighting steps.</p>
+    <a href="{{ url_for('upload_page') }}" class="btn btn-primary">Go to Upload</a>
+  </div>
+</section>
+{% else %}
+<div id="configure-data" data-zone-mode="{% if state.zone_column %}true{% else %}false{% endif %}" hidden></div>
+<div class="row g-4 mb-4">
+  <section class="col-xl-7">
+    <div class="card shell-card h-100">
+      <div class="card-body">
+        <h2 class="section-title">Step 3 · Add Weight Column</h2>
+
+        <div class="alert alert-info mb-3">
+          <strong>Multiple variables with different targets are fully supported.</strong><br>
+          Add variables one by one, then choose Manual or JSON input for targets.
+          {% if state.zone_column %}In zone mode, each zone contains its own variable target maps.{% endif %}
+        </div>
+
+        <form id="add-step-form" action="{{ url_for('add_step') }}" method="post" class="row g-3">
+          <input type="hidden" name="next_endpoint" value="configure_page">
+
+          <div class="col-12">
+            <label for="step_name" class="form-label">Weight Column Name</label>
+            <input
+              id="step_name"
+              name="step_name"
+              type="text"
+              class="form-control"
+              value="Weight_{{ summary_rows|length + 1 }}"
+              required
+            >
+          </div>
+
+          <div class="col-12">
+            <label class="form-label">Select Variables to Weight</label>
+            <div class="variable-grid">
+              <div class="variable-catalog" id="variable-catalog">
+                {% for col in columns %}
+                  <div class="variable-row" data-var="{{ col|e }}">
+                    <span class="variable-name">{{ col }}</span>
+                    <button type="button" class="btn btn-sm btn-outline-primary add-var-btn">Add</button>
+                  </div>
+                {% endfor %}
+              </div>
+
+              <div class="selected-vars-panel">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="small text-muted">Selected Variables</span>
+                  <button type="button" id="clear-selected-btn" class="btn btn-sm btn-outline-secondary">Clear</button>
+                </div>
+                <div id="selected-vars-list" class="selected-vars-list">
+                  <span class="selected-placeholder">No variables selected yet.</span>
+                </div>
+              </div>
+            </div>
+
+            <div id="selected-vars-hidden"></div>
+          </div>
+
+          <div class="col-12">
+            <label class="form-label d-block">Target Input Method</label>
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="radio" name="target_input_mode" id="input-mode-manual" value="manual">
+              <label class="form-check-label" for="input-mode-manual">Manual</label>
+            </div>
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="radio" name="target_input_mode" id="input-mode-json" value="json" checked>
+              <label class="form-check-label" for="input-mode-json">JSON</label>
+            </div>
+          </div>
+
+          <div class="col-12 d-flex flex-wrap gap-2 align-items-center template-helper-row">
+            <button type="button" id="generate-template-btn" class="btn btn-outline-primary btn-sm">Load Current Distribution Template</button>
+            <span class="text-muted small template-helper-text">Template values are percentages and include each selected variable.</span>
+          </div>
+
+          <div class="col-12 target-library-row">
+            <label for="target-library-file" class="form-label mb-1">Optional Target Library JSON</label>
+            <div class="input-group">
+              <input id="target-library-file" type="file" class="form-control" accept=".json,application/json">
+              <button type="button" id="clear-target-library-btn" class="btn btn-outline-secondary">Clear Library</button>
+            </div>
+            <div id="target-library-status" class="small text-muted mt-2">Load one JSON with many variables. When you select variables, only matching targets are auto-filled.</div>
+          </div>
+
+          <div class="col-12 d-none" id="manual-target-wrap">
+            <label class="form-label">Manual Target Editor (%)</label>
+            <p class="manual-editor-note">Each variable card is separated for QC. Confirm every card sum is close to 100%.</p>
+            <div id="manual-editor" class="manual-editor">
+              <p class="text-muted mb-0">Select variables first, then click "Load Current Distribution Template".</p>
+            </div>
+          </div>
+
+          <div class="col-12" id="json-target-wrap">
+            <label for="targets_json" class="form-label">Targets JSON</label>
+            <textarea
+              id="targets_json"
+              name="targets_json"
+              class="form-control mono"
+              rows="14"
+              placeholder="{% if state.zone_column %}{{ zone_placeholder }}{% else %}{{ single_placeholder }}{% endif %}"
+            ></textarea>
+          </div>
+
+          <div class="col-12 d-grid">
+            <button type="submit" class="btn btn-primary">Add This Weight Column</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section class="col-xl-5">
+    <div class="card shell-card h-100">
+      <div class="card-body">
+        <h2 class="section-title">Manage Config & History</h2>
+
+        <div class="row g-2 mb-3">
+          <div class="col-6 d-grid">
+            <form action="{{ url_for('undo_action') }}" method="post">
+              <input type="hidden" name="next_endpoint" value="configure_page">
+              <button type="submit" class="btn btn-outline-secondary w-100" {% if not can_undo %}disabled{% endif %}>Undo</button>
+            </form>
+          </div>
+          <div class="col-6 d-grid">
+            <form action="{{ url_for('redo_action') }}" method="post">
+              <input type="hidden" name="next_endpoint" value="configure_page">
+              <button type="submit" class="btn btn-outline-secondary w-100" {% if not can_redo %}disabled{% endif %}>Redo</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <a href="{{ url_for('export_config') }}" class="btn btn-outline-primary w-100">Download Current Config JSON</a>
+        </div>
+
+        <form action="{{ url_for('import_config') }}" method="post" enctype="multipart/form-data" class="mb-4">
+          <input type="hidden" name="next_endpoint" value="configure_page">
+          <label for="config_file" class="form-label">Import Config JSON</label>
+          <div class="input-group">
+            <input id="config_file" name="config_file" type="file" class="form-control" accept=".json" required>
+            <button type="submit" class="btn btn-outline-primary">Import</button>
+          </div>
+        </form>
+
+        <form action="{{ url_for('save_preset') }}" method="post" class="mb-3">
+          <input type="hidden" name="next_endpoint" value="configure_page">
+          <label for="preset_name" class="form-label">Save Named Preset</label>
+          <div class="input-group">
+            <input id="preset_name" name="preset_name" type="text" class="form-control" placeholder="e.g. LokSabha_Urban_2026" required>
+            <button type="submit" class="btn btn-outline-primary">Save</button>
+          </div>
+        </form>
+
+        <form action="{{ url_for('load_preset') }}" method="post" class="mb-2">
+          <input type="hidden" name="next_endpoint" value="configure_page">
+          <label for="preset_name_load" class="form-label">Load Preset</label>
+          <div class="input-group">
+            <select id="preset_name_load" name="preset_name" class="form-select" {% if not presets %}disabled{% endif %}>
+              {% if presets %}
+                {% for preset in presets %}
+                  <option value="{{ preset }}">{{ preset }}</option>
+                {% endfor %}
+              {% else %}
+                <option>No presets saved</option>
+              {% endif %}
+            </select>
+            <button type="submit" class="btn btn-outline-primary" {% if not presets %}disabled{% endif %}>Load</button>
+          </div>
+        </form>
+
+        <form action="{{ url_for('delete_preset') }}" method="post">
+          <input type="hidden" name="next_endpoint" value="configure_page">
+          <div class="input-group">
+            <select name="preset_name" class="form-select" {% if not presets %}disabled{% endif %}>
+              {% if presets %}
+                {% for preset in presets %}
+                  <option value="{{ preset }}">{{ preset }}</option>
+                {% endfor %}
+              {% else %}
+                <option>No presets saved</option>
+              {% endif %}
+            </select>
+            <button type="submit" class="btn btn-outline-danger" {% if not presets %}disabled{% endif %}>Delete</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </section>
+</div>
+
+<section class="card shell-card mb-4">
+  <div class="card-body">
+    <h2 class="section-title">Configured Weight Columns</h2>
+
+    {% if summary_rows %}
+      <p class="text-muted">{{ summary_rows|length }} weight columns are configured.</p>
+      {% for step in state.weighting_steps %}
+        <details class="step-card">
+          <summary>
+            <span class="fw-semibold">{{ loop.index }}. {{ step.name }}</span>
+            <span class="badge rounded-pill text-bg-light">{{ step.variables|length }} variable(s)</span>
+          </summary>
+
+          <div class="step-body">
+            <p><strong>Variables:</strong> {{ step.variables|join(', ') }}</p>
+            <p><strong>Zone specific:</strong> {{ 'Yes' if step.zone_specific else 'No' }}</p>
+            <pre class="json-preview">{{ step.targets | tojson(indent=2) }}</pre>
+
+            <div class="row g-2">
+              <div class="col-md-4">
+                <form action="{{ url_for('move_step', idx=loop.index0) }}" method="post">
+                  <input type="hidden" name="next_endpoint" value="configure_page">
+                  <input type="hidden" name="direction" value="up">
+                  <button type="submit" class="btn btn-outline-secondary w-100" {% if loop.first %}disabled{% endif %}>Move Up</button>
+                </form>
+              </div>
+              <div class="col-md-4">
+                <form action="{{ url_for('move_step', idx=loop.index0) }}" method="post">
+                  <input type="hidden" name="next_endpoint" value="configure_page">
+                  <input type="hidden" name="direction" value="down">
+                  <button type="submit" class="btn btn-outline-secondary w-100" {% if loop.last %}disabled{% endif %}>Move Down</button>
+                </form>
+              </div>
+              <div class="col-md-4">
+                <form action="{{ url_for('duplicate_step', idx=loop.index0) }}" method="post">
+                  <input type="hidden" name="next_endpoint" value="configure_page">
+                  <button type="submit" class="btn btn-outline-primary w-100">Duplicate</button>
+                </form>
+              </div>
+            </div>
+
+            <form action="{{ url_for('rename_step', idx=loop.index0) }}" method="post" class="row g-2 mt-1">
+              <input type="hidden" name="next_endpoint" value="configure_page">
+              <div class="col-md-8">
+                <input type="text" name="new_name" class="form-control" value="{{ step.name }}" required>
+              </div>
+              <div class="col-md-4 d-grid">
+                <button type="submit" class="btn btn-outline-primary">Rename</button>
+              </div>
+            </form>
+
+            <form action="{{ url_for('remove_step', idx=loop.index0) }}" method="post" class="mt-2" onsubmit="return confirm('Remove {{ step.name }}?')">
+              <input type="hidden" name="next_endpoint" value="configure_page">
+              <button type="submit" class="btn btn-outline-danger">Remove</button>
+            </form>
+          </div>
+        </details>
+      {% endfor %}
+    {% else %}
+      <p class="text-muted mb-0">No weighting steps configured yet.</p>
+    {% endif %}
+  </div>
+</section>
+
+<div class="d-flex justify-content-between">
+  <a href="{{ url_for('zones_page') }}" class="btn btn-outline-secondary">Back: Zones</a>
+  <a href="{{ url_for('apply_page') }}" class="btn btn-primary">Next: Apply Weighting</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const zoneMode = document.getElementById('configure-data')?.dataset.zoneMode === 'true';
+  const addStepForm = document.getElementById('add-step-form');
+  const selectedVarsHidden = document.getElementById('selected-vars-hidden');
+  const selectedVarsList = document.getElementById('selected-vars-list');
+  const clearSelectedBtn = document.getElementById('clear-selected-btn');
+  const variableRows = document.querySelectorAll('.variable-row');
+  const templateBtn = document.getElementById('generate-template-btn');
+  const targetLibraryFileInput = document.getElementById('target-library-file');
+  const clearTargetLibraryBtn = document.getElementById('clear-target-library-btn');
+  const targetLibraryStatus = document.getElementById('target-library-status');
+  const targetTextarea = document.getElementById('targets_json');
+  const manualWrap = document.getElementById('manual-target-wrap');
+  const manualEditor = document.getElementById('manual-editor');
+  const jsonWrap = document.getElementById('json-target-wrap');
+  const modeManual = document.getElementById('input-mode-manual');
+  const modeJson = document.getElementById('input-mode-json');
+
+  let selectedVars = [];
+  let manualTargets = null;
+  let targetLibrary = null;
+
+  function isObject(value) {
+    return value && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  function encodePath(path) {
+    return encodeURIComponent(JSON.stringify(path));
+  }
+
+  function decodePath(encoded) {
+    return JSON.parse(decodeURIComponent(encoded));
+  }
+
+  function getNested(obj, path) {
+    return path.reduce((acc, key) => (isObject(acc) ? acc[key] : undefined), obj);
+  }
+
+  function setNested(obj, path, value) {
+    if (!path.length) return;
+    let current = obj;
+    for (let i = 0; i < path.length - 1; i += 1) {
+      const key = path[i];
+      if (!isObject(current[key])) current[key] = {};
+      current = current[key];
+    }
+    current[path[path.length - 1]] = value;
+  }
+
+  function mergeTemplate(template, existing) {
+    if (!isObject(template)) {
+      const existingNumber = Number(existing);
+      if (Number.isFinite(existingNumber)) return existingNumber;
+      const templateNumber = Number(template);
+      return Number.isFinite(templateNumber) ? templateNumber : 0;
+    }
+
+    const out = {};
+    for (const [key, value] of Object.entries(template)) {
+      const existingChild = isObject(existing) ? existing[key] : undefined;
+      out[key] = mergeTemplate(value, existingChild);
+    }
+    return out;
+  }
+
+  function roundToThreeDecimals(value) {
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric)) {
+      return 0;
+    }
+    return Math.round((numeric + Number.EPSILON) * 1000) / 1000;
+  }
+
+  function setTargetLibraryStatus(message, level = 'muted') {
+    if (!targetLibraryStatus) return;
+
+    targetLibraryStatus.textContent = message;
+    targetLibraryStatus.classList.remove('text-muted', 'text-success', 'text-danger', 'text-warning');
+
+    if (level === 'success') {
+      targetLibraryStatus.classList.add('text-success');
+    } else if (level === 'error') {
+      targetLibraryStatus.classList.add('text-danger');
+    } else if (level === 'warning') {
+      targetLibraryStatus.classList.add('text-warning');
+    } else {
+      targetLibraryStatus.classList.add('text-muted');
+    }
+  }
+
+  function projectLibraryToTemplate(templateNode, libraryNode) {
+    if (!isObject(templateNode)) {
+      const libraryNumber = Number(libraryNode);
+      return Number.isFinite(libraryNumber) ? roundToThreeDecimals(libraryNumber) : roundToThreeDecimals(templateNode);
+    }
+
+    if (!isObject(libraryNode)) {
+      const fallback = {};
+      for (const [key, value] of Object.entries(templateNode)) {
+        fallback[key] = projectLibraryToTemplate(value, undefined);
+      }
+      return fallback;
+    }
+
+    const templateKeys = Object.keys(templateNode);
+    const templateLooksLikeVarMap = selectedVars.some((varName) => templateKeys.includes(varName));
+    const libraryLooksLikeVarMap = selectedVars.some((varName) => Object.prototype.hasOwnProperty.call(libraryNode, varName));
+
+    if (!templateLooksLikeVarMap && libraryLooksLikeVarMap) {
+      const replicated = {};
+      for (const [zoneName, zoneTemplate] of Object.entries(templateNode)) {
+        replicated[zoneName] = projectLibraryToTemplate(zoneTemplate, libraryNode);
+      }
+      return replicated;
+    }
+
+    const out = {};
+    for (const [key, value] of Object.entries(templateNode)) {
+      out[key] = projectLibraryToTemplate(value, libraryNode[key]);
+    }
+    return out;
+  }
+
+  async function syncTargetsForSelection(showAlertOnError = true) {
+    if (!selectedVars.length) {
+      manualTargets = null;
+      targetTextarea.value = '';
+      renderManualEditor();
+      return;
+    }
+
+    if (targetLibrary) {
+      try {
+        const template = await fetchTemplateFromServer();
+        manualTargets = projectLibraryToTemplate(template, targetLibrary);
+        targetTextarea.value = JSON.stringify(manualTargets, null, 2);
+        if (modeManual.checked) {
+          renderManualEditor();
+        }
+        return;
+      } catch (error) {
+        if (showAlertOnError) {
+          alert(error.message || 'Unable to apply target library.');
+        }
+      }
+    }
+
+    if (modeManual.checked) {
+      await syncManualTargets(showAlertOnError);
+      if (manualTargets) {
+        targetTextarea.value = JSON.stringify(manualTargets, null, 2);
+      }
+      return;
+    }
+
+    if (manualTargets) {
+      targetTextarea.value = JSON.stringify(manualTargets, null, 2);
+    }
+  }
+
+  function renderSelectedVariables() {
+    selectedVarsHidden.innerHTML = '';
+    selectedVarsList.innerHTML = '';
+
+    if (!selectedVars.length) {
+      selectedVarsList.innerHTML = '<span class="selected-placeholder">No variables selected yet.</span>';
+    } else {
+      selectedVars.forEach((varName) => {
+        const chip = document.createElement('span');
+        chip.className = 'selected-chip';
+        chip.innerHTML = `
+          <span class="chip-name"></span>
+          <button type="button" class="chip-remove" aria-label="Remove variable">x</button>
+        `;
+        chip.querySelector('.chip-name').textContent = varName;
+        chip.querySelector('.chip-remove').addEventListener('click', () => {
+          removeVariable(varName);
+        });
+        selectedVarsList.appendChild(chip);
+
+        const hidden = document.createElement('input');
+        hidden.type = 'hidden';
+        hidden.name = 'selected_vars';
+        hidden.value = varName;
+        selectedVarsHidden.appendChild(hidden);
+      });
+    }
+
+    variableRows.forEach((row) => {
+      const varName = row.dataset.var;
+      const isSelected = selectedVars.includes(varName);
+      row.classList.toggle('selected', isSelected);
+      const addBtn = row.querySelector('.add-var-btn');
+      if (addBtn) {
+        addBtn.disabled = isSelected;
+        addBtn.textContent = isSelected ? 'Added' : 'Add';
+      }
+    });
+
+    clearSelectedBtn.disabled = selectedVars.length === 0;
+  }
+
+  function addVariable(varName) {
+    if (!selectedVars.includes(varName)) {
+      selectedVars.push(varName);
+      renderSelectedVariables();
+      void syncTargetsForSelection(false);
+    }
+  }
+
+  function removeVariable(varName) {
+    selectedVars = selectedVars.filter((name) => name !== varName);
+    renderSelectedVariables();
+    void syncTargetsForSelection(false);
+  }
+
+  async function fetchTemplateFromServer() {
+    const response = await fetch("{{ url_for('target_template') }}", {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ selected_vars: selectedVars }),
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || 'Unable to build target template.');
+    }
+    return data.template;
+  }
+
+  function renderManualEditor() {
+    if (!manualTargets || !selectedVars.length) {
+      manualEditor.innerHTML = '<p class="text-muted mb-0">Select variables first, then load a template.</p>';
+      return;
+    }
+
+    const blocks = [];
+
+    if (zoneMode) {
+      for (const [zoneName, zoneTargets] of Object.entries(manualTargets)) {
+        let zoneHtml = `<div class="manual-zone"><h4 class="manual-zone-title">Zone: ${zoneName}</h4>`;
+        for (const varName of selectedVars) {
+          const varTargets = zoneTargets[varName] || {};
+          zoneHtml += renderVariableTargetTable([zoneName, varName], varName, varTargets);
+        }
+        zoneHtml += '</div>';
+        blocks.push(zoneHtml);
+      }
+    } else {
+      for (const varName of selectedVars) {
+        const varTargets = manualTargets[varName] || {};
+        blocks.push(renderVariableTargetTable([varName], varName, varTargets));
+      }
+    }
+
+    manualEditor.innerHTML = blocks.join('');
+    updateAllSumBadges();
+  }
+
+  function renderVariableTargetTable(groupPath, varName, targets) {
+    const groupKey = encodePath(groupPath);
+
+    const rows = Object.entries(targets).map(([category, value]) => {
+      const path = [...groupPath, category];
+      const inputValue = Number(value);
+      const displayValue = Number.isFinite(inputValue) ? roundToThreeDecimals(inputValue) : 0;
+
+      return `
+        <tr>
+          <td>${category}</td>
+          <td>
+            <input
+              type="number"
+              class="form-control form-control-sm manual-target-input"
+              min="0"
+              max="100"
+              step="any"
+              value="${displayValue}"
+              data-path="${encodePath(path)}"
+              data-sum-group="${groupKey}"
+            >
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    return `
+      <div class="manual-var-card">
+        <div class="manual-var-head">
+          <span class="fw-semibold">${varName}</span>
+          <span class="sum-badge" data-sum-group="${groupKey}">Sum: --</span>
+        </div>
+        <div class="table-scroll">
+          <table class="table table-sm align-middle manual-table">
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th>Target %</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  function updateSumBadge(groupKey) {
+    const path = decodePath(groupKey);
+    const groupTargets = getNested(manualTargets, path) || {};
+    const total = Object.values(groupTargets).reduce((sum, value) => sum + (Number(value) || 0), 0);
+
+    const badge = manualEditor.querySelector(`.sum-badge[data-sum-group="${groupKey}"]`);
+    if (!badge) return;
+
+    badge.textContent = `Sum: ${roundToThreeDecimals(total).toFixed(3)}%`;
+    badge.classList.toggle('bad', Math.abs(total - 100) > 0.5);
+  }
+
+  function updateAllSumBadges() {
+    manualEditor.querySelectorAll('.sum-badge').forEach((badge) => {
+      updateSumBadge(badge.dataset.sumGroup);
+    });
+  }
+
+  async function syncManualTargets(showAlertOnError = true) {
+    if (!selectedVars.length) {
+      manualTargets = null;
+      renderManualEditor();
+      return;
+    }
+
+    try {
+      const template = await fetchTemplateFromServer();
+      manualTargets = mergeTemplate(template, manualTargets);
+      renderManualEditor();
+    } catch (error) {
+      if (showAlertOnError) {
+        alert(error.message || 'Template generation failed.');
+      }
+    }
+  }
+
+  function applyInputModeUI() {
+    const isManual = modeManual.checked;
+    manualWrap.classList.toggle('d-none', !isManual);
+    jsonWrap.classList.toggle('d-none', isManual);
+
+    if (isManual && !manualTargets && selectedVars.length) {
+      const jsonText = targetTextarea.value.trim();
+      if (jsonText) {
+        try {
+          const parsed = JSON.parse(jsonText);
+          manualTargets = parsed;
+          renderManualEditor();
+          return;
+        } catch (_) {
+          // Ignore parse errors and fallback to template fetch.
+        }
+      }
+      void syncTargetsForSelection(false);
+    }
+
+    if (!isManual && manualTargets) {
+      targetTextarea.value = JSON.stringify(manualTargets, null, 2);
+    }
+  }
+
+  variableRows.forEach((row) => {
+    const addBtn = row.querySelector('.add-var-btn');
+    const varName = row.dataset.var;
+    addBtn.addEventListener('click', () => addVariable(varName));
+  });
+
+  clearSelectedBtn.addEventListener('click', () => {
+    selectedVars = [];
+    manualTargets = null;
+    renderSelectedVariables();
+    renderManualEditor();
+  });
+
+  templateBtn.addEventListener('click', async () => {
+    if (!selectedVars.length) {
+      alert('Select at least one variable first.');
+      return;
+    }
+
+    try {
+      const template = await fetchTemplateFromServer();
+      manualTargets = mergeTemplate(template, manualTargets);
+      targetTextarea.value = JSON.stringify(manualTargets, null, 2);
+      renderManualEditor();
+    } catch (error) {
+      alert(error.message || 'Template generation failed.');
+    }
+  });
+
+  targetLibraryFileInput?.addEventListener('change', async (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || !input.files || !input.files[0]) {
+      return;
+    }
+
+    const file = input.files[0];
+
+    try {
+      const content = await file.text();
+      const parsed = JSON.parse(content);
+
+      if (!isObject(parsed)) {
+        throw new Error('Top-level JSON must be an object.');
+      }
+
+      targetLibrary = parsed;
+      setTargetLibraryStatus(`Loaded library: ${file.name}. Select variables to auto-fill matching targets.`, 'success');
+      void syncTargetsForSelection(false);
+    } catch (error) {
+      targetLibrary = null;
+      setTargetLibraryStatus(`Invalid library JSON: ${error.message || 'Parse error'}`, 'error');
+      alert(error.message || 'Invalid target library JSON.');
+    }
+  });
+
+  clearTargetLibraryBtn?.addEventListener('click', () => {
+    targetLibrary = null;
+    if (targetLibraryFileInput) {
+      targetLibraryFileInput.value = '';
+    }
+    setTargetLibraryStatus('Target library cleared. Use template or JSON input as usual.', 'muted');
+  });
+
+  modeManual.addEventListener('change', applyInputModeUI);
+  modeJson.addEventListener('change', applyInputModeUI);
+
+  manualEditor.addEventListener('input', (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement) || !target.classList.contains('manual-target-input')) {
+      return;
+    }
+
+    const path = decodePath(target.dataset.path);
+    const value = roundToThreeDecimals(target.value);
+    setNested(manualTargets, path, value);
+    updateSumBadge(target.dataset.sumGroup);
+  });
+
+  manualEditor.addEventListener('change', (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement) || !target.classList.contains('manual-target-input')) {
+      return;
+    }
+
+    const path = decodePath(target.dataset.path);
+    const value = roundToThreeDecimals(target.value);
+    setNested(manualTargets, path, value);
+    target.value = value.toFixed(3);
+    updateSumBadge(target.dataset.sumGroup);
+  });
+
+  addStepForm.addEventListener('submit', async (event) => {
+    if (!selectedVars.length) {
+      event.preventDefault();
+      alert('Please add at least one variable.');
+      return;
+    }
+
+    if (modeManual.checked) {
+      event.preventDefault();
+
+      if (!manualTargets) {
+        try {
+          await syncTargetsForSelection(true);
+        } catch (error) {
+          alert(error.message || 'Unable to prepare manual targets.');
+          return;
+        }
+
+        if (!manualTargets) {
+          alert('Unable to prepare manual targets.');
+          return;
+        }
+      }
+
+      targetTextarea.value = JSON.stringify(manualTargets, null, 2);
+      addStepForm.submit();
+      return;
+    }
+
+    if (!targetTextarea.value.trim()) {
+      event.preventDefault();
+      alert('Targets JSON is required in JSON mode.');
+    }
+  });
+
+  renderSelectedVariables();
+  setTargetLibraryStatus('Load one JSON with many variables. When you select variables, only matching targets are auto-filled.', 'muted');
+  applyInputModeUI();
+</script>
+{% endblock %}

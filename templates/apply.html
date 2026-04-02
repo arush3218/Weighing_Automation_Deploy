@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% if not has_data %}
+<section class="card shell-card">
+  <div class="card-body">
+    <h2 class="section-title">Step 4 · Apply Weighting</h2>
+    <p class="text-muted">Upload data and configure weighting steps first.</p>
+    <a href="{{ url_for('upload_page') }}" class="btn btn-primary">Go to Upload</a>
+  </div>
+</section>
+{% else %}
+<section class="card shell-card mb-4">
+  <div class="card-body">
+    <h2 class="section-title">Step 4 · Apply Weighting</h2>
+
+    <div class="row g-3 mb-3">
+      <div class="col-md-4"><div class="metric"><span>Data Rows</span><strong>{{ data_rows }}</strong></div></div>
+      <div class="col-md-4"><div class="metric"><span>Weight Columns</span><strong>{{ summary_rows|length }}</strong></div></div>
+      <div class="col-md-4"><div class="metric"><span>Zones</span><strong>{% if state.zone_column %}{{ zones|length }}{% else %}N/A{% endif %}</strong></div></div>
+    </div>
+
+    {% if summary_rows %}
+      <div class="table-scroll mb-3">
+        <table class="table table-sm table-striped align-middle">
+          <thead>
+            <tr>
+              <th>Column Name</th>
+              <th>Variables</th>
+              <th>Zone Specific</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in summary_rows %}
+              <tr>
+                <td>{{ row.name }}</td>
+                <td>{{ row.variables }}</td>
+                <td>{{ 'Yes' if row.zone_specific else 'No' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+
+    {% if config_errors %}
+      <div class="alert alert-danger">
+        <strong>Fix configuration issues before generating:</strong>
+        <ul class="mb-0 mt-2">
+          {% for err in config_errors %}
+            <li>{{ err }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    <form action="{{ url_for('generate_weights') }}" method="post" class="d-grid">
+      <input type="hidden" name="next_endpoint" value="apply_page">
+      <button type="submit" class="btn btn-primary btn-lg" {% if config_errors or not summary_rows %}disabled{% endif %}>Generate All Weight Columns</button>
+    </form>
+  </div>
+</section>
+
+<div class="d-flex justify-content-between">
+  <a href="{{ url_for('configure_page') }}" class="btn btn-outline-secondary">Back: Configure</a>
+  <a href="{{ url_for('results_page') }}" class="btn btn-primary">Next: Results</a>
+</div>
+{% endif %}
+{% endblock %}
